@@ -23,8 +23,8 @@ void FParserTimeGroup::AddLine(const FTimeSpan& timestamp, FLyricLine line) {
         group.timestamp = timestamp;
         groups_.emplace_back(std::move(group));
         const std::size_t index = groups_.size() - 1;
-        index_lookup_.emplace(key, index);
-        found = index_lookup_.find(key);
+        auto insert_result = index_lookup_.emplace(key, index);
+        found = insert_result.first;
     }
 
     FLyricGroup& group = groups_[found->second];
@@ -71,7 +71,7 @@ FLyricTextRole FParserTimeGroup::ResolveRole(const FLyricGroup& group, const FLy
     }
 
     const std::size_t index = group.lines.size();
-    if (index < rule_.sequence.size()) {
+    if (!rule_.sequence.empty() && index < rule_.sequence.size()) {
         return rule_.sequence[index];
     }
     return rule_.fallback;

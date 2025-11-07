@@ -16,6 +16,7 @@ set(DREAMLYRICPARSER_HEADERS
     include/DreamLyricParser/Parser_Srt.hpp
     include/DreamLyricParser/Parser_TimeGroup.hpp
     include/DreamLyricParser/Types.hpp
+    include/DreamLyricParser/Utils.hpp
 )
 
 set(DREAMLYRICPARSER_SOURCES

@@ -4,6 +4,7 @@
 #include "DreamLyricParser/Parser_Srt.hpp"
 #include "DreamLyricParser/DreamLyricParserConstant.hpp"
 #include "DreamLyricParser/Parser_TimeGroup.hpp"
+#include "DreamLyricParser/Utils.hpp"
 
 #include <regex>
 #include <sstream>
@@ -11,27 +12,26 @@
 namespace dream_lyric_parser {
 
 using namespace constants;
+using namespace utils;
 
 namespace {
 
-std::string Trim(const std::string& value) {
-    const auto start = value.find_first_not_of(" \t\r\n");
-    if (start == std::string::npos) {
-        return {};
-    }
-    const auto end = value.find_last_not_of(" \t\r\n");
-    return value.substr(start, end - start + 1);
-}
-
 FTimeSpan ParseSrtTimestamp(const std::string& timestamp_str) {
+    if (timestamp_str.empty()) {
+        return FTimeSpan();
+    }
     static const std::regex pattern(SRT_TIMESTAMP_PATTERN);
     std::smatch match;
     if (std::regex_match(timestamp_str, match, pattern)) {
-        int hours = std::stoi(match.str(1));
-        int minutes = std::stoi(match.str(2));
-        int seconds = std::stoi(match.str(3));
-        int milliseconds = std::stoi(match.str(4));
-        return FTimeSpan(hours, minutes, seconds, milliseconds);
+        try {
+            int hours = std::stoi(match.str(1));
+            int minutes = std::stoi(match.str(2));
+            int seconds = std::stoi(match.str(3));
+            int milliseconds = std::stoi(match.str(4));
+            return FTimeSpan(hours, minutes, seconds, milliseconds);
+        } catch (...) {
+            return FTimeSpan();
+        }
     }
     return FTimeSpan();
 }
@@ -51,6 +51,10 @@ FParsedLyric FParserSrt::ParseInternal(const std::string& content, const FParser
     FParsedLyric result;
     FParserTimeGroup grouper(options.grouping);
 
+    if (content.empty()) {
+        return result;
+    }
+
     std::istringstream stream(content);
     std::string line;
     
@@ -64,6 +68,7 @@ FParsedLyric FParserSrt::ParseInternal(const std::string& content, const FParser
     FTimeSpan start_time;
     FTimeSpan end_time;
     std::vector<std::string> content_lines;
+    content_lines.reserve(4);
 
     while (std::getline(stream, line)) {
         std::string trimmed = Trim(line);

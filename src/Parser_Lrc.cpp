@@ -3,6 +3,7 @@
 
 #include "DreamLyricParser/Parser_Lrc.hpp"
 #include "DreamLyricParser/DreamLyricParserConstant.hpp"
+#include "DreamLyricParser/Utils.hpp"
 
 #include <map>
 #include <regex>
@@ -13,17 +14,9 @@
 namespace dream_lyric_parser {
 
 using namespace constants;
+using namespace utils;
 
 namespace {
-
-std::string Trim(const std::string& value) {
-    const auto start = value.find_first_not_of(" \t\r\n");
-    if (start == std::string::npos) {
-        return {};
-    }
-    const auto end = value.find_last_not_of(" \t\r\n");
-    return value.substr(start, end - start + 1);
-}
 
 bool IsMetadataLine(const std::string& line, std::string& key, std::string& value) {
     if (line.size() < 5 || line.front() != '[' || line.back() != ']') {
@@ -73,46 +66,74 @@ void PopulateWordsFromPattern(std::sregex_iterator begin,
                               bool include_end_time) {
     for (auto it = begin; it != end; ++it) {
         const auto& match = *it;
-        FLyricWord word;
-        if (include_end_time) {
-            word = {Trim(match.str(3)), FTimeSpan::Parse(match.str(1)), FTimeSpan::Parse(match.str(2)), FLyricTextRole::Lyric};
-        } else {
-            word = {Trim(match.str(2)), FTimeSpan::Parse(match.str(1)), std::nullopt, FLyricTextRole::Lyric};
+        try {
+            FLyricWord word;
+            if (include_end_time) {
+                if (match.size() < 3) {
+                    continue;
+                }
+                word = {Trim(match.str(3)), FTimeSpan::Parse(match.str(1)), FTimeSpan::Parse(match.str(2)), FLyricTextRole::Lyric};
+            } else {
+                if (match.size() < 2) {
+                    continue;
+                }
+                word = {Trim(match.str(2)), FTimeSpan::Parse(match.str(1)), std::nullopt, FLyricTextRole::Lyric};
+            }
+            words.emplace_back(std::move(word));
+        } catch (...) {
+            continue;
         }
-        words.emplace_back(std::move(word));
     }
 }
 
 void PopulateWordsFromInlineTimestamps(const std::string& line, std::vector<FLyricWord>& words) {
+    if (line.empty()) {
+        return;
+    }
+    
     static const std::regex inline_pattern(LRC_INLINE_TIMESTAMP_PATTERN);
     std::sregex_iterator begin(line.begin(), line.end(), inline_pattern);
     std::sregex_iterator end;
     
     std::vector<std::pair<FTimeSpan, std::string>> segments;
+    segments.reserve(16);
+    
     for (auto it = begin; it != end; ++it) {
         const auto& match = *it;
-        std::string minutes = match.str(1);
-        if (minutes.length() == 1) {
-            minutes = "0" + minutes;
+        if (match.size() < 4) {
+            continue;
         }
-        std::string seconds = match.str(2);
-        std::string milliseconds = match.str(3);
-        if (milliseconds.length() == 2) {
-            milliseconds = milliseconds + "0";
-        } else if (milliseconds.length() == 1) {
-            milliseconds = milliseconds + "00";
-        }
-        std::string time_str = "[" + minutes + ":" + seconds + "." + milliseconds + "]";
-        FTimeSpan timestamp = FTimeSpan::Parse(time_str);
-        std::string text = Trim(match.str(4));
-        if (!text.empty()) {
-            segments.emplace_back(timestamp, text);
+        try {
+            std::string minutes = match.str(1);
+            if (minutes.length() == 1) {
+                minutes = "0" + minutes;
+            }
+            std::string seconds = match.str(2);
+            std::string milliseconds = match.str(3);
+            if (milliseconds.length() == 2) {
+                milliseconds = milliseconds + "0";
+            } else if (milliseconds.length() == 1) {
+                milliseconds = milliseconds + "00";
+            }
+            std::string time_str = "[" + minutes + ":" + seconds + "." + milliseconds + "]";
+            FTimeSpan timestamp = FTimeSpan::Parse(time_str);
+            std::string text = Trim(match.str(4));
+            if (!text.empty()) {
+                segments.emplace_back(timestamp, std::move(text));
+            }
+        } catch (...) {
+            continue;
         }
     }
     
+    if (segments.empty()) {
+        return;
+    }
+    
+    words.reserve(segments.size());
     for (std::size_t i = 0; i < segments.size(); ++i) {
         FLyricWord word;
-        word.text = segments[i].second;
+        word.text = std::move(segments[i].second);
         word.start_time = segments[i].first;
         if (i + 1 < segments.size()) {
             word.end_time = segments[i + 1].first;
@@ -126,9 +147,15 @@ void PopulateWordsFromInlineTimestamps(const std::string& line, std::vector<FLyr
 }
 
 std::string ExtractTimestampFromLine(const std::string& line) {
+    if (line.empty()) {
+        return "";
+    }
     static const std::regex time_pattern(LRC_TIME_PATTERN);
     std::smatch match;
     if (std::regex_search(line, match, time_pattern)) {
+        if (match.size() < 4) {
+            return "";
+        }
         std::string minutes = match.str(1);
         if (minutes.length() == 1) {
             minutes = "0" + minutes;
@@ -152,10 +179,15 @@ FParsedLyric ParseCommon(const std::string& content,
     FParsedLyric result;
     FParserTimeGroup grouper(options.grouping);
 
+    if (content.empty()) {
+        return result;
+    }
+    
     std::istringstream stream(content);
     std::string raw_line;
 
     std::vector<std::string> valid_lines;
+    valid_lines.reserve(256);
     std::map<std::string, std::vector<std::string>> lines_by_timestamp;
 
     while (std::getline(stream, raw_line)) {
@@ -171,8 +203,8 @@ FParsedLyric ParseCommon(const std::string& content,
             continue;
         }
 
-        if (trimmed.front() == '[' && trimmed.find(']') != std::string::npos) {
-            valid_lines.emplace_back(trimmed);
+        if (!trimmed.empty() && trimmed.front() == '[' && trimmed.find(']') != std::string::npos) {
+            valid_lines.emplace_back(std::move(trimmed));
         }
     }
 
@@ -216,6 +248,11 @@ FParsedLyric ParseCommon(const std::string& content,
 
                 if (!line.words.empty()) {
                     std::string combined;
+                    size_t total_size = 0;
+                    for (const auto& word : line.words) {
+                        total_size += word.text.size() + 1;
+                    }
+                    combined.reserve(total_size);
                     for (const auto& word : line.words) {
                         if (!combined.empty()) {
                             combined.push_back(' ');
