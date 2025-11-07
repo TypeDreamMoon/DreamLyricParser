@@ -220,6 +220,15 @@ FGroupingRule FGroupingRule::Default() {
     return FGroupingRule{{FLyricTextRole::Lyric, FLyricTextRole::Translation}, FLyricTextRole::Lyric};
 }
 
+// 显式析构函数实现，确保在 DLL 中正确释放 STL 容器
+// 这对于跨 DLL 边界使用非常重要，可以避免访问违例
+FMetadata::~FMetadata() = default;
+FLyricWord::~FLyricWord() = default;
+FLyricLine::~FLyricLine() = default;
+FLyricGroup::~FLyricGroup() = default;
+FParsedLyric::~FParsedLyric() = default;
+FGroupingRule::~FGroupingRule() = default;
+
 }  // namespace dream_lyric_parser
 
 

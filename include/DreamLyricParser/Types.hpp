@@ -72,6 +72,9 @@ using FLyricTextFlags = std::uint8_t;
 struct DREAMLYRICPARSER_API FMetadata {
     std::map<std::string, std::string> items;
 
+    // 显式析构函数，确保在 DLL 中正确释放 STL 容器
+    ~FMetadata();
+
     void Set(std::string key, std::string value);
     [[nodiscard]] std::optional<std::string> Get(const std::string& key) const;
 };
@@ -81,12 +84,18 @@ struct DREAMLYRICPARSER_API FLyricWord {
     FTimeSpan start_time;
     std::optional<FTimeSpan> end_time;
     FLyricTextRole role{FLyricTextRole::Lyric};
+
+    // 显式析构函数，确保在 DLL 中正确释放 std::string
+    ~FLyricWord();
 };
 
 struct DREAMLYRICPARSER_API FLyricLine {
     FLyricTextRole role{FLyricTextRole::Lyric};
     std::string text;
     std::vector<FLyricWord> words;
+
+    // 显式析构函数，确保在 DLL 中正确释放 STL 容器
+    ~FLyricLine();
 };
 
 struct DREAMLYRICPARSER_API FLyricGroup {
@@ -94,17 +103,27 @@ struct DREAMLYRICPARSER_API FLyricGroup {
     std::vector<FLyricLine> lines;
     FLyricTextFlags flags{ToFlags(FLyricTextRole::None)};
 
+    // 显式析构函数，确保在 DLL 中正确释放 STL 容器
+    ~FLyricGroup();
+
     void AddLine(FLyricLine line);
 };
 
 struct DREAMLYRICPARSER_API FParsedLyric {
     FMetadata metadata;
     std::vector<FLyricGroup> groups;
+
+    // 显式析构函数，确保在 DLL 中正确释放 STL 容器
+    // 这对于跨 DLL 边界使用非常重要
+    ~FParsedLyric();
 };
 
 struct DREAMLYRICPARSER_API FGroupingRule {
     std::vector<FLyricTextRole> sequence;
     FLyricTextRole fallback{FLyricTextRole::Lyric};
+
+    // 显式析构函数，确保在 DLL 中正确释放 STL 容器
+    ~FGroupingRule();
 
     [[nodiscard]] static FGroupingRule Default();
 };

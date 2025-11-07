@@ -56,6 +56,7 @@ set_target_properties(DreamLyricParserShared
     PROPERTIES
         OUTPUT_NAME DreamLyricParser
         POSITION_INDEPENDENT_CODE ON
+        WINDOWS_EXPORT_ALL_SYMBOLS OFF
 )
 
 target_compile_definitions(DreamLyricParserShared
@@ -66,6 +67,19 @@ target_compile_definitions(DreamLyricParserShared
 if (MSVC)
     target_compile_options(DreamLyricParserStatic PRIVATE /W4 /permissive-)
     target_compile_options(DreamLyricParserShared PRIVATE /W4 /permissive-)
+    
+    # 设置运行时库为动态链接 (/MD)，确保与其他程序兼容
+    # 这对于DLL和静态库都非常重要，因为静态链接运行时库(/MT)会导致ABI不兼容
+    # 使用动态运行时库可以避免运行时库冲突，并且与大多数程序兼容
+    set_property(TARGET DreamLyricParserShared PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+    set_property(TARGET DreamLyricParserStatic PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+    
+    # 注意：标准库会自动链接，不需要显式链接
+    # 如果遇到 __std_search_1 等标准库内部符号的链接错误，
+    # 通常是因为调用程序使用了不同版本的标准库或不同的运行时库设置
+    
+    # 确保DLL导出所有必要的符号
+    # 使用__declspec(dllexport)已经足够，不需要DEF文件
 else ()
     target_compile_options(DreamLyricParserStatic PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(DreamLyricParserShared PRIVATE -Wall -Wextra -Wpedantic)
