@@ -9,6 +9,9 @@
 
 namespace dream_lyric_parser {
 
+// 显式实现虚析构函数，确保在 DLL 中正确释放
+FParserLyric::~FParserLyric() = default;
+
 std::unique_ptr<FParserLyric> CreateParser(FParserFormat format) {
     switch (format) {
         case FParserFormat::LrcLineByLine:

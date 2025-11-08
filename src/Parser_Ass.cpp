@@ -54,14 +54,29 @@ void ProcessKaraokeTags(const std::string& text, FTimeSpan start_time, std::vect
     
     clean_text.reserve(text.size());
     
+    // 记录已处理的位置，用于处理标签之间的普通文本
+    size_t last_pos = 0;
+    
     for (auto it = begin; it != end; ++it) {
         const auto& match = *it;
+        
+        // 处理标签之前的普通文本
+        size_t match_pos = match.position(0);
+        if (match_pos > last_pos) {
+            std::string plain_text = text.substr(last_pos, match_pos - last_pos);
+            plain_text = Trim(plain_text);
+            if (!plain_text.empty()) {
+                clean_text.append(plain_text);
+            }
+        }
+        
         try {
             int duration_centiseconds = std::stoi(match.str(1));
             int duration_ms = duration_centiseconds * 10;
             std::string character = Trim(match.str(2));
             
             if (character.empty()) {
+                last_pos = match.position(0) + match.length(0);
                 continue;
             }
             
@@ -77,8 +92,20 @@ void ProcessKaraokeTags(const std::string& text, FTimeSpan start_time, std::vect
             
             clean_text.append(word.text);
             words.emplace_back(std::move(word));
+            
+            last_pos = match.position(0) + match.length(0);
         } catch (...) {
+            last_pos = match.position(0) + match.length(0);
             continue;
+        }
+    }
+    
+    // 处理最后剩余的普通文本
+    if (last_pos < text.length()) {
+        std::string plain_text = text.substr(last_pos);
+        plain_text = Trim(plain_text);
+        if (!plain_text.empty()) {
+            clean_text.append(plain_text);
         }
     }
 }

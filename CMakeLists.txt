@@ -65,8 +65,9 @@ target_compile_definitions(DreamLyricParserShared
 )
 
 if (MSVC)
-    target_compile_options(DreamLyricParserStatic PRIVATE /W4 /permissive-)
-    target_compile_options(DreamLyricParserShared PRIVATE /W4 /permissive-)
+    # Set UTF-8 encoding to suppress C4819 warnings for Chinese comments
+    target_compile_options(DreamLyricParserStatic PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(DreamLyricParserShared PRIVATE /W4 /permissive- /utf-8)
     
     # 设置运行时库为动态链接 (/MD)，确保与其他程序兼容
     # 这对于DLL和静态库都非常重要，因为静态链接运行时库(/MT)会导致ABI不兼容
@@ -92,7 +93,7 @@ if (DREAMLYRICPARSER_BUILD_EXAMPLES)
     target_link_libraries(DreamLyricParserExample PRIVATE DreamLyricParser::Static)
     target_compile_features(DreamLyricParserExample PRIVATE cxx_std_17)
     if (MSVC)
-        target_compile_options(DreamLyricParserExample PRIVATE /W4 /permissive-)
+        target_compile_options(DreamLyricParserExample PRIVATE /W4 /permissive- /utf-8)
     else ()
         target_compile_options(DreamLyricParserExample PRIVATE -Wall -Wextra -Wpedantic)
     endif ()
@@ -101,7 +102,7 @@ if (DREAMLYRICPARSER_BUILD_EXAMPLES)
     target_link_libraries(DreamLyricParserCLI PRIVATE DreamLyricParser::Static)
     target_compile_features(DreamLyricParserCLI PRIVATE cxx_std_17)
     if (MSVC)
-        target_compile_options(DreamLyricParserCLI PRIVATE /W4 /permissive-)
+        target_compile_options(DreamLyricParserCLI PRIVATE /W4 /permissive- /utf-8)
     else ()
         target_compile_options(DreamLyricParserCLI PRIVATE -Wall -Wextra -Wpedantic)
     endif ()

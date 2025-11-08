@@ -25,7 +25,8 @@ inline constexpr const char* SRT_SEQUENCE_PATTERN = R"(\d+)";
 // ASS format patterns
 inline constexpr const char* ASS_DIALOGUE_PATTERN = R"(Dialogue:\s*[^,]*,\s*([^,]+),\s*([^,]+),\s*[^,]*,\s*[^,]*,\s*[^,]*,\s*[^,]*,\s*[^,]*,\s*[^,]*,\s*(.+))";
 inline constexpr const char* ASS_TIMESTAMP_PATTERN = R"((\d{1,2}):(\d{1,2}):(\d{1,2})[.:](\d{1,2}))";
-inline constexpr const char* ASS_KARAOKE_PATTERN = R"(\{\\kf(\d+)\}([^\}]*))";
+// 使用非贪婪匹配和前瞻断言，确保只匹配到下一个 {\kf 标签或文本结束
+inline constexpr const char* ASS_KARAOKE_PATTERN = R"(\{\\kf(\d+)\}(.*?)(?=\{\\kf|$))";
 inline constexpr const char* ASS_EVENTS_SECTION = R"(\[Events\])";
 
 // Metadata tags

@@ -60,6 +60,9 @@ std::vector<std::string> SplitTimeComponents(std::string_view text) {
 
 }  // namespace
 
+FTimeSpan::FTimeSpan(int h, int m, int s, int ms) noexcept
+    : hours(h), minutes(m), seconds(s), milliseconds(ms) {}
+
 int64_t FTimeSpan::ToTotalMilliseconds() const noexcept {
     const int64_t hours_ms = static_cast<int64_t>(hours) * 3600000;
     const int64_t minutes_ms = static_cast<int64_t>(minutes) * 60000;
@@ -216,8 +219,89 @@ void FLyricGroup::AddLine(FLyricLine line) {
     lines.emplace_back(std::move(line));
 }
 
+// FGroupingRule 构造函数和赋值运算符实现
+FGroupingRule::FGroupingRule() : fallback(FLyricTextRole::Lyric) {}
+
+FGroupingRule::FGroupingRule(const FGroupingRule& other)
+    : sequence(other.sequence), fallback(other.fallback) {}
+
+FGroupingRule& FGroupingRule::operator=(const FGroupingRule& other) {
+    if (this != &other) {
+        sequence = other.sequence;
+        fallback = other.fallback;
+    }
+    return *this;
+}
+
+FGroupingRule::FGroupingRule(FGroupingRule&& other) noexcept
+    : sequence(std::move(other.sequence)), fallback(other.fallback) {
+    other.fallback = FLyricTextRole::Lyric;
+}
+
+FGroupingRule& FGroupingRule::operator=(FGroupingRule&& other) noexcept {
+    if (this != &other) {
+        sequence = std::move(other.sequence);
+        fallback = other.fallback;
+        other.fallback = FLyricTextRole::Lyric;
+    }
+    return *this;
+}
+
 FGroupingRule FGroupingRule::Default() {
-    return FGroupingRule{{FLyricTextRole::Lyric, FLyricTextRole::Translation}, FLyricTextRole::Lyric};
+    FGroupingRule rule;
+    rule.sequence = {FLyricTextRole::Lyric, FLyricTextRole::Translation};
+    rule.fallback = FLyricTextRole::Lyric;
+    return rule;
+}
+
+// FParsedLyric 构造函数和赋值运算符实现
+FParsedLyric::FParsedLyric() = default;
+
+FParsedLyric::FParsedLyric(const FParsedLyric& other)
+    : metadata(other.metadata), groups(other.groups) {}
+
+FParsedLyric& FParsedLyric::operator=(const FParsedLyric& other) {
+    if (this != &other) {
+        metadata = other.metadata;
+        groups = other.groups;
+    }
+    return *this;
+}
+
+FParsedLyric::FParsedLyric(FParsedLyric&& other) noexcept
+    : metadata(std::move(other.metadata)), groups(std::move(other.groups)) {}
+
+FParsedLyric& FParsedLyric::operator=(FParsedLyric&& other) noexcept {
+    if (this != &other) {
+        metadata = std::move(other.metadata);
+        groups = std::move(other.groups);
+    }
+    return *this;
+}
+
+// FParserOptions 构造函数和赋值运算符实现
+FParserOptions::FParserOptions() {
+    grouping = FGroupingRule::Default();
+}
+
+FParserOptions::FParserOptions(const FParserOptions& other)
+    : grouping(other.grouping) {}
+
+FParserOptions& FParserOptions::operator=(const FParserOptions& other) {
+    if (this != &other) {
+        grouping = other.grouping;
+    }
+    return *this;
+}
+
+FParserOptions::FParserOptions(FParserOptions&& other) noexcept
+    : grouping(std::move(other.grouping)) {}
+
+FParserOptions& FParserOptions::operator=(FParserOptions&& other) noexcept {
+    if (this != &other) {
+        grouping = std::move(other.grouping);
+    }
+    return *this;
 }
 
 // 显式析构函数实现，确保在 DLL 中正确释放 STL 容器
