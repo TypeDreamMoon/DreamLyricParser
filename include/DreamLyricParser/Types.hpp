@@ -39,11 +39,11 @@ namespace dream_lyric_parser
             /** Lyricify Syllable Format */
             LYS = 4,
             /** Apple Music TTML XML Format */
-            TTML = 5,
+            // TTML = 5,
             /** Advanced Substation Alpha Subtitle */
-            ASS = 6,
+            // ASS = 5,
             /** Dream Music Player Unified Lyric */
-            DMPUL = 7
+            // DMPUL = 7
         };
 
         // LRC 特定的解析选项

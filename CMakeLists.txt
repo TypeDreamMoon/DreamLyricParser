@@ -26,9 +26,6 @@ set(DREAMLYRICPARSER_HEADERS
         include/DreamLyricParser/Parsers/Parser_YRC.hpp
         include/DreamLyricParser/Parsers/Parser_QRC.hpp
         include/DreamLyricParser/Parsers/Parser_LYS.hpp
-        include/DreamLyricParser/Parsers/Parser_TTML.hpp
-        include/DreamLyricParser/Parsers/Parser_ASS.hpp
-        include/DreamLyricParser/Parsers/Parser_DMPUL.hpp
         include/DreamLyricParser/Parser.hpp
         include/DreamLyricParser/Types.hpp
         include/DreamLyricParser/Utils.hpp
@@ -118,7 +115,7 @@ option(DREAMLYRICPARSER_BUILD_EXAMPLES "Build DreamLyricParser examples" ON)
 
 if (DREAMLYRICPARSER_BUILD_EXAMPLES)
     # 示例 1: 简单的测试程序
-    add_executable(DreamLyricParserExample examples/simple.cpp)
+    add_executable(DreamLyricParserExample examples/test.cpp)
     # 链接静态库版本的 Parsers
     target_link_libraries(DreamLyricParserExample PRIVATE DreamLyricParser::Static)
     target_compile_features(DreamLyricParserExample PRIVATE cxx_std_20)

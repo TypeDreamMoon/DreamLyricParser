@@ -123,7 +123,11 @@ namespace dream_lyric_parser::parser
                 {
                     // 文本直到遇到 '<' (时间标签) 或 换行符
                     auto non_terminator = dsl::code_point - dsl::lit_c<'<'> - dsl::lit_c<'\r'> - dsl::lit_c<'\n'>;
-                    return dsl::capture(dsl::token(dsl::while_(non_terminator)));
+
+                    // [修复点]: 使用 dsl::while_one 而不是 dsl::while_
+                    // while_ 允许匹配空字符串，这会导致 dsl::list 进入无限循环。
+                    // while_one 强制至少消耗一个字符，遇到分隔符时会失败，从而让 list 正常结束。
+                    return dsl::capture(dsl::token(dsl::while_one(non_terminator)));
                 }();
 
                 static constexpr auto value = lexy::callback<RawSegment>(

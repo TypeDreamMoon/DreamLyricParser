@@ -13,7 +13,7 @@ namespace dream_lyric_parser::parser
     class DREAMLYRICPARSER_API IParserLyric
     {
     public:
-        virtual ~IParserLyric();
+        virtual ~IParserLyric() = default;
 
         [[nodiscard]] virtual bool CanParse(const FLyricString& content) const = 0;
         [[nodiscard]] virtual FParsedLyric Parse(const FLyricString& content, const FParserOptions& options) const = 0;

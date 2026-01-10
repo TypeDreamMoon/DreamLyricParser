@@ -1,209 +1,221 @@
-// DreamLyricParser CLI example
-// SPDX-License-Identifier: MIT
-
-#include <fstream>
 #include <iostream>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
+#include <filesystem>
+#include <memory>
+#include <iomanip>
 
-#include "DreamLyricParser/DreamLyricParser.hpp"
+// 引入核心类型
+#include "DreamLyricParser/Types.hpp"
+
+// 引入你实现的解析器头文件
+// 注意：确保这些文件在你之前的步骤中已经创建
+#include "DreamLyricParser/Parsers/Parser_LRC.hpp"
+#include "DreamLyricParser/Parsers/Parser_ESLyric.hpp"
+#include "DreamLyricParser/Parsers/Parser_YRC.hpp"
+#include "DreamLyricParser/Parsers/Parser_QRC.hpp"
+#include "DreamLyricParser/Parsers/Parser_LYS.hpp"
 
 using namespace dream_lyric_parser;
+using namespace dream_lyric_parser::parser;
 
-namespace {
-
-std::string RoleToString(FLyricTextRole role) {
-    switch (role) {
-        case FLyricTextRole::Lyric:
-            return "Lyric";
-        case FLyricTextRole::Romanization:
-            return "Romanization";
-        case FLyricTextRole::Translation:
-            return "Translation";
-        default:
-            return "None";
+// =========================================================
+// 辅助函数：读取文件内容
+// =========================================================
+std::string ReadFile(const std::string& path)
+{
+    std::ifstream file(path, std::ios::in | std::ios::binary);
+    if (!file.is_open())
+    {
+        std::cerr << "无法打开文件: " << path << std::endl;
+        return "";
     }
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    return buffer.str();
 }
 
-std::optional<FLyricTextRole> ParseRole(const std::string& value) {
-    if (value == "Lyric" || value == "lyric") {
-        return FLyricTextRole::Lyric;
-    }
-    if (value == "Romanization" || value == "romanization" || value == "romaji") {
-        return FLyricTextRole::Romanization;
-    }
-    if (value == "Translation" || value == "translation" || value == "trans") {
-        return FLyricTextRole::Translation;
-    }
-    if (value == "None" || value == "none") {
-        return FLyricTextRole::None;
-    }
-    return std::nullopt;
+// =========================================================
+// 辅助函数：打印时间
+// =========================================================
+std::string FormatTime(const FTimeSpan& ts)
+{
+    // 使用 FTimeSpan 自身的 ToString 或者手动格式化
+    // 这里为了直观，手动输出 total ms
+    return "[" + ts.ToString(false, 3) + " / " + std::to_string(ts.ToTotalMilliseconds()) + "ms]";
 }
 
-std::vector<std::string> Split(const std::string& input, char delimiter) {
-    std::vector<std::string> tokens;
-    std::string current;
-    for (char ch : input) {
-        if (ch == delimiter) {
-            tokens.emplace_back(current);
-            current.clear();
-        } else {
-            current.push_back(ch);
-        }
-    }
-    tokens.emplace_back(current);
-    return tokens;
-}
+// =========================================================
+// 辅助函数：打印解析结果
+// =========================================================
+void PrintParsedLyric(const FParsedLyric& lyric)
+{
+    std::cout << "\n========== 解析结果 ==========\n";
 
-std::string Trim(std::string value) {
-    const auto start = value.find_first_not_of(" \t\r\n");
-    if (start == std::string::npos) {
-        return {};
+    // 1. 打印元数据
+    std::cout << "[Metadata]\n";
+    if (lyric.metadata.items.empty())
+    {
+        std::cout << "  (无)\n";
     }
-    const auto end = value.find_last_not_of(" \t\r\n");
-    return value.substr(start, end - start + 1);
-}
-
-void PrintUsage(const char* executable) {
-    std::cout << "Usage: " << executable << " <file> [--format=line|word|es|srt|ass]"
-              << " [--sequence=Lyric,Translation,Romanization] [--fallback=Lyric]" << std::endl;
-}
-
-FParserFormat ParseFormat(const std::string& value) {
-    if (value == "line" || value == "linebyline") {
-        return FParserFormat::LrcLineByLine;
-    }
-    if (value == "word" || value == "wordbyword") {
-        return FParserFormat::LrcWordByWord;
-    }
-    if (value == "es" || value == "eslyric") {
-        return FParserFormat::LrcEsLyric;
-    }
-    if (value == "srt") {
-        return FParserFormat::Srt;
-    }
-    if (value == "ass") {
-        return FParserFormat::Ass;
-    }
-    return FParserFormat::LrcEsLyric;
-}
-
-void ConfigureGrouping(FParserOptions& options, const std::string& sequence_value, const std::string& fallback_value) {
-    if (!sequence_value.empty()) {
-        options.grouping.sequence.clear();
-        for (std::string token : Split(sequence_value, ',')) {
-            token = Trim(token);
-            if (token.empty()) {
-                continue;
-            }
-            if (auto role = ParseRole(token)) {
-                options.grouping.sequence.push_back(*role);
-            }
+    else
+    {
+        for (const auto& [key, val] : lyric.metadata.items)
+        {
+            std::cout << "  " << key << ": " << val << "\n";
         }
     }
 
-    if (!fallback_value.empty()) {
-        if (auto role = ParseRole(fallback_value)) {
-            options.grouping.fallback = *role;
-        }
-    }
+    // 2. 打印歌词组
+    std::cout << "\n[Lyric Groups] Count: " << lyric.groups.size() << "\n";
 
-    if (options.grouping.sequence.empty()) {
-        options.grouping = FGroupingRule::Default();
-    }
-}
+    int group_idx = 0;
+    for (const auto& group : lyric.groups)
+    {
+        std::cout << "  #" << group_idx++ << " Time: " << FormatTime(group.timestamp) << "\n";
 
-void PrintParsedLyric(const FParsedLyric& parsed) {
-    std::cout << "Metadata:" << std::endl;
-    for (const auto& [key, value] : parsed.metadata.items) {
-        std::cout << "  " << key << ": " << value << std::endl;
-    }
+        for (const auto& line : group.GetLines())
+        {
+            std::string role_str = "Unknown";
+            if (line.role == FLyricTextRole::Lyric) role_str = "Lyric";
+            else if (line.role == FLyricTextRole::Translation) role_str = "Trans";
+            else if (line.role == FLyricTextRole::Romanization) role_str = "Romaji";
 
-    std::cout << "\nGroups:" << std::endl;
-    for (const auto& group : parsed.groups) {
-        std::cout << "- Time: " << group.timestamp.ToString(true) << " Flags: ";
-        std::cout << (HasFlag(group.flags, FLyricTextRole::Lyric) ? "L" : "-");
-        std::cout << (HasFlag(group.flags, FLyricTextRole::Romanization) ? "R" : "-");
-        std::cout << (HasFlag(group.flags, FLyricTextRole::Translation) ? "T" : "-") << '\n';
+            std::cout << "    [" << role_str << "] \"" << line.text << "\"\n";
 
-        for (const auto& line : group.lines) {
-            std::cout << "    * [" << RoleToString(line.role) << "] " << line.text << '\n';
-            for (const auto& word : line.words) {
-                std::cout << "        - " << word.text << " @ " << word.start_time.ToString();
-                if (word.end_time) {
-                    std::cout << " -> " << word.end_time->ToString();
+            // 如果包含逐字数据 (Words)，打印细节
+            if (!line.words.empty())
+            {
+                std::cout << "      Words (" << line.words.size() << "): ";
+                for (const auto& w : line.words)
+                {
+                    std::cout << "|" << w.text << "(";
+                    std::cout << w.start_time.ToTotalMilliseconds();
+                    if (w.end_time.has_value())
+                    {
+                        std::cout << "-" << w.end_time->ToTotalMilliseconds();
+                    }
+                    std::cout << "ms)| ";
                 }
-                std::cout << '\n';
+                std::cout << "\n";
             }
         }
+        std::cout << "--------------------------------------------------\n";
     }
+    std::cout << "==============================\n\n";
 }
 
-}  // namespace
+// =========================================================
+// 主程序
+// =========================================================
+int main(int argc, char* argv[])
+{
+    // 设置控制台输出编码 (Windows下防止中文乱码)
+#ifdef _WIN32
+    system("chcp 65001");
+#endif
 
-int main(int argc, char* argv[]) {
-    if (argc < 2) {
-        PrintUsage(argv[0]);
-        return 1;
-    }
+    std::cout << "DreamLyricParser CLI Test Tool\n";
+    std::cout << "Supported Formats: LRC, ESLyric, YRC, QRC, LYS\n\n";
 
-    std::string file_path = argv[1];
-    FParserFormat format = FParserFormat::LrcEsLyric;
-    std::string sequence_argument;
-    std::string fallback_argument;
+    while (true)
+    {
+        std::cout << "请输入歌词文件路径 (输入 'q' 退出): ";
+        std::string path;
+        std::getline(std::cin, path);
 
-    for (int i = 2; i < argc; ++i) {
-        std::string argument = argv[i];
-        if (argument.rfind("--format=", 0) == 0) {
-            format = ParseFormat(argument.substr(9));
-        } else if (argument.rfind("--sequence=", 0) == 0) {
-            sequence_argument = argument.substr(11);
-        } else if (argument.rfind("--fallback=", 0) == 0) {
-            fallback_argument = argument.substr(11);
-        } else if (argument == "--help" || argument == "-h") {
-            PrintUsage(argv[0]);
-            return 0;
-        } else {
-            std::cerr << "Unknown argument: " << argument << std::endl;
-            PrintUsage(argv[0]);
-            return 1;
+        if (path == "q" || path == "Q") break;
+        if (path.empty()) continue;
+
+        // 去除可能的引号 (如从资源管理器复制路径时带的)
+        if (path.front() == '"' && path.back() == '"')
+        {
+            path = path.substr(1, path.size() - 2);
         }
-    }
 
-    std::ifstream input(file_path);
-    if (!input) {
-        std::cerr << "Failed to open file: " << file_path << std::endl;
-        return 1;
-    }
+        std::string content = ReadFile(path);
+        if (content.empty()) continue;
 
-    std::ostringstream buffer;
-    buffer << input.rdbuf();
-    const std::string content = buffer.str();
+        std::cout << "\n请选择解析格式:\n";
+        std::cout << "1. LRC (Standard)\n";
+        std::cout << "2. ESLyric (Word-based)\n";
+        std::cout << "3. YRC (Netease)\n";
+        std::cout << "4. QRC (QQ Music)\n";
+        std::cout << "5. LYS (Lyricify)\n";
+        std::cout << "0. 自动检测 (基于 CanParse)\n";
+        std::cout << "选择: ";
 
-    auto parser = CreateParser(format);
-    if (!parser) {
-        std::cerr << "Failed to create parser." << std::endl;
-        return 1;
-    }
+        int choice;
+        if (!(std::cin >> choice))
+        {
+            std::cin.clear();
+            std::cin.ignore(10000, '\n');
+            continue;
+        }
+        std::cin.ignore(); // 消耗换行符
 
-    if (!parser->CanParse(content)) {
-        std::cerr << "Warning: parser does not recognize this format; attempting parse anyway." << std::endl;
-    }
+        std::unique_ptr<IParserLyric> parser;
 
-    FParserOptions options;
-    ConfigureGrouping(options, sequence_argument, fallback_argument);
+        switch (choice)
+        {
+        case 1: parser = std::make_unique<Parser_LRC>();
+            break;
+        case 2: parser = std::make_unique<Parser_ESLyric>();
+            break;
+        case 3: parser = std::make_unique<Parser_YRC>();
+            break;
+        case 4: parser = std::make_unique<Parser_QRC>();
+            break;
+        case 5: parser = std::make_unique<Parser_LYS>();
+            break;
+        case 0:
+            // 简单的自动检测逻辑
+            {
+                std::vector<std::unique_ptr<IParserLyric>> candidates;
+                candidates.push_back(std::make_unique<Parser_YRC>());
+                candidates.push_back(std::make_unique<Parser_QRC>());
+                candidates.push_back(std::make_unique<Parser_LYS>());
+                candidates.push_back(std::make_unique<Parser_ESLyric>());
+                candidates.push_back(std::make_unique<Parser_LRC>()); // LRC 放在最后，因为它最宽松
 
-    try {
-        const FParsedLyric parsed = parser->Parse(content, options);
-        PrintParsedLyric(parsed);
-    } catch (const std::exception& ex) {
-        std::cerr << "Failed to parse lyrics: " << ex.what() << std::endl;
-        return 1;
+                bool found = false;
+                for (auto& cand : candidates)
+                {
+                    if (cand->CanParse(content))
+                    {
+                        std::cout << "检测到格式匹配，正在解析...\n";
+                        parser = std::move(cand);
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) std::cout << "未检测到已知格式，尝试使用 LRC 解析...\n";
+                if (!parser) parser = std::make_unique<Parser_LRC>();
+            }
+            break;
+        default:
+            std::cout << "无效选项，默认使用 LRC\n";
+            parser = std::make_unique<Parser_LRC>();
+            break;
+        }
+
+        // 配置选项
+        FParserOptions options;
+        // 可以在这里设置 options.grouping，例如:
+        // options.grouping.sequence = { FLyricTextRole::Lyric, FLyricTextRole::Translation };
+
+        try
+        {
+            FParsedLyric result = parser->Parse(content, options);
+            PrintParsedLyric(result);
+        }
+        catch (const std::exception& e)
+        {
+            std::cerr << "解析过程中发生异常: " << e.what() << "\n";
+        }
     }
 
     return 0;
 }
-
-
