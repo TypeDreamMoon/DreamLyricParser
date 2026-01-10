@@ -38,7 +38,7 @@ int main() {
 
     auto parser = CreateParser(FParserFormat::LrcEsLyric);
     if (!parser || !parser->CanParse(lrc_text)) {
-        std::cerr << "Parser cannot handle the provided lyrics." << std::endl;
+        std::cerr << "Parsers cannot handle the provided lyrics." << std::endl;
         return 1;
     }
 
