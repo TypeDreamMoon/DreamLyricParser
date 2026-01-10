@@ -42,6 +42,7 @@ set(DREAMLYRICPARSER_SOURCES
         src/Parsers/Parser_ESLyric.cpp
         src/Parsers/Parser_LYS.cpp
         src/Parsers/Parser_QRC.cpp
+        src/Parsers/Parser_YRC.cpp
 )
 
 # ==============================================================================
