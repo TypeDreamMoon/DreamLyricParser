@@ -1,4 +1,4 @@
-// DreamLyricParser - Constants and regex patterns
+// DreamLyricParser - Constants
 // SPDX-License-Identifier: MIT
 
 #pragma once

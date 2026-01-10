@@ -38,6 +38,9 @@ set(DREAMLYRICPARSER_HEADERS
 set(DREAMLYRICPARSER_SOURCES
         src/Parser.cpp
         src/Types.cpp
+        src/Parsers/Parser_LRC.cpp
+        src/Parsers/Parser_ESLyric.cpp
+        src/Parsers/Parser_LYS.cpp
 )
 
 # ==============================================================================
